@@ -27,7 +27,9 @@ if (!fs.existsSync(DB_FILE)) {
   };
   fs.writeFileSync(DB_FILE, JSON.stringify(initialData, null, 2));
 }
-
+app.get('/', (req, res) => {
+    res.send('Trading Hub Backend is running successfully!');
+});
 // API ROUTE: Get all data
 app.get('/api/data', (req, res) => {
   try {
