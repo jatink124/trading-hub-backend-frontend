@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Master Nifty Trading Hub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #374151; border-radius: 10px; }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+    .page-screen { display: none; opacity: 0; transition: opacity 0.3s ease; }
+    .page-screen.active { display: block; opacity: 1; }
+  </style>
+</head>
+<body class="bg-gray-950 text-white min-h-screen font-sans">
+
+  <div id="imageModal" class="fixed inset-0 bg-black/95 z-[60] hidden flex-col items-center justify-center p-4 transition-opacity">
+    <button onclick="closeImageModal()" class="absolute top-6 right-6 text-white bg-gray-800 hover:bg-gray-700 rounded-full p-2 transition-colors">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+    </button>
+    <img id="modalImage" src="" class="max-w-full max-h-[90vh] object-contain rounded-xl shadow-2xl" />
+  </div>
+
+  <div id="startupModal" class="fixed inset-0 bg-black/90 z-50 flex items-center justify-center p-4">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+      <h2 class="text-2xl font-bold mb-2">Pre-Market Checklist</h2>
+      <p class="text-gray-400 text-sm mb-5" id="syncStatus">Loading data from server...</p>
+      <div id="checklistItems" class="space-y-2 mb-6 max-h-60 overflow-y-auto"></div>
+      <button onclick="closeModal()" id="readyBtn" disabled class="w-full bg-gray-600 text-gray-300 font-bold py-3 rounded-xl transition-all">
+        Connecting to Server...
+      </button>
+    </div>
+  </div>
+
+  <div id="backendModal" class="fixed inset-0 bg-black/90 z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-gray-900 border border-gray-700 rounded-2xl w-full max-w-md p-6 shadow-2xl">
+      <h2 class="text-2xl font-bold mb-4">Backend Settings</h2>
+      <p class="text-gray-400 text-sm mb-4">Configure your backend URL for remote deployment or local testing.</p>
+      <input type="text" id="backendUrlInput" placeholder="e.g., http://localhost:3000 or https://your-backend.com" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-blue-500 mb-4 text-sm">
+      <div class="flex gap-2">
+        <button onclick="saveBackendUrl()" class="flex-1 bg-blue-600 hover:bg-blue-500 text-white font-bold py-2 rounded-xl transition-all">Save</button>
+        <button onclick="closeBackendModal()" class="flex-1 bg-gray-700 hover:bg-gray-600 text-white font-bold py-2 rounded-xl transition-all">Cancel</button>
+      </div>
+      <p class="text-gray-500 text-xs mt-4 text-center" id="currentBackendUrl">Current: http://localhost:3000</p>
+    </div>
+  </div>
+
+  <header class="bg-gradient-to-r from-gray-900 to-black border-b border-gray-800 p-5 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+      <div class="flex items-center justify-between w-full md:w-auto">
+        <h1 class="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">Master Trading Hub</h1>
+      </div>
+      
+      <div class="flex space-x-2">
+        <button onclick="downloadServerBackup()" class="bg-blue-600 hover:bg-blue-500 text-sm font-semibold px-4 py-2 rounded-lg transition-all flex items-center gap-2">
+          💾 Backup
+        </button>
+        <button onclick="toggleBackendSettings()" class="bg-gray-800 hover:bg-gray-700 text-sm font-semibold px-4 py-2 rounded-lg border border-gray-700 transition-all flex items-center gap-2">
+          ⚙️ Backend
+        </button>
+        <button id="navAdminBtn" onclick="navigateTo('auth')" class="bg-gray-800 hover:bg-gray-700 text-sm font-semibold px-4 py-2 rounded-lg border border-gray-700 transition-all flex items-center gap-2">
+          🔒 Admin Login
+        </button>
+        <button id="navDashBtn" onclick="logoutAdmin()" class="hidden bg-red-600 hover:bg-red-500 text-sm font-semibold px-4 py-2 rounded-lg transition-all flex items-center gap-2">
+          🚪 Logout & Return
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto p-4 md:p-6">
+
+    <div id="page-dashboard" class="page-screen active space-y-6">
+      
+      <div class="flex space-x-2 bg-gray-900 p-1 rounded-xl border border-gray-800 overflow-x-auto w-full md:w-max mb-6">
+        <button onclick="switchTab('dash-mistakes', 'dash')" id="btn-dash-mistakes" class="dash-tab-btn px-4 py-2 rounded-lg font-semibold text-sm bg-gray-800 text-white whitespace-nowrap">Mistakes View</button>
+        <button onclick="switchTab('dash-analytics', 'dash')" id="btn-dash-analytics" class="dash-tab-btn px-4 py-2 rounded-lg font-semibold text-sm text-gray-400 hover:text-white whitespace-nowrap">Analytics Ledger</button>
+        <button onclick="switchTab('dash-visuals', 'dash')" id="btn-dash-visuals" class="dash-tab-btn px-4 py-2 rounded-lg font-semibold text-sm text-gray-400 hover:text-white whitespace-nowrap">Visual Gallery</button>
+      </div>
+
+      <div id="dash-mistakes" class="tab-content active space-y-6">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-gray-900 p-5 rounded-2xl border border-gray-800"><p class="text-gray-400 text-sm">Mistakes Logged</p><h2 id="dTotalMistakes" class="text-3xl font-bold mt-2 text-red-400">0</h2></div>
+          <div class="bg-gray-900 p-5 rounded-2xl border border-gray-800"><p class="text-gray-400 text-sm">Discipline Score</p><h2 id="dDisciplineScore" class="text-3xl font-bold mt-2 text-blue-400">0%</h2></div>
+          <div class="bg-gray-900 p-5 rounded-2xl border border-gray-800 md:col-span-2"><p class="text-gray-400 text-sm">Most Common Leak</p><h2 id="dCommonMistake" class="text-xl font-bold mt-2 text-yellow-400">None</h2></div>
+        </div>
+        <div class="bg-gray-900 border border-gray-800 rounded-3xl p-6">
+          <h2 class="text-xl font-bold mb-4">Mistake History</h2>
+          <div id="dMistakeEntries" class="space-y-4 max-h-[600px] overflow-y-auto pr-2"></div>
+        </div>
+      </div>
+
+      <div id="dash-analytics" class="tab-content space-y-6">
+        <div class="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+          <div class="grid md:grid-cols-5 gap-4 items-end">
+            <div><label class="text-sm text-gray-400">Year</label><select id="filterYear" onchange="applyAnalyticsFilters()" class="w-full bg-gray-800 p-3 rounded-xl mt-1 outline-none"></select></div>
+            <div><label class="text-sm text-gray-400">View</label><select id="filterView" onchange="updateFilterUI()" class="w-full bg-gray-800 p-3 rounded-xl mt-1 outline-none"><option value="all">All Time</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option></select></div>
+            <div id="divFilterDaily" class="hidden"><label class="text-sm text-gray-400">Date</label><input type="date" id="filterDate" onchange="applyAnalyticsFilters()" class="w-full bg-gray-800 p-3 rounded-xl mt-1 outline-none"></div>
+            <div id="divFilterMonth" class="hidden"><label class="text-sm text-gray-400">Month</label><select id="filterMonth" onchange="applyAnalyticsFilters()" class="w-full bg-gray-800 p-3 rounded-xl mt-1 outline-none"><option value="0">Jan</option><option value="1">Feb</option><option value="2">Mar</option><option value="3">Apr</option><option value="4">May</option><option value="5">Jun</option><option value="6">Jul</option><option value="7">Aug</option><option value="8">Sep</option><option value="9">Oct</option><option value="10">Nov</option><option value="11">Dec</option></select></div>
+            <div id="divFilterWeek" class="hidden"><label class="text-sm text-gray-400">Week</label><select id="filterWeek" onchange="applyAnalyticsFilters()" class="w-full bg-gray-800 p-3 rounded-xl mt-1 outline-none"><option value="0">Week 1</option><option value="1">Week 2</option><option value="2">Week 3</option><option value="3">Week 4</option></select></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-4">
+          <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl"><p class="text-gray-400 text-sm">Num Trades</p><h2 id="dTotalTrades" class="text-2xl font-bold mt-1">0</h2></div>
+          <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl"><p class="text-gray-400 text-sm">Win Rate</p><h2 id="dWinRate" class="text-2xl font-bold mt-1 text-blue-400">0%</h2></div>
+          <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl"><p class="text-gray-400 text-sm">Gross P/L</p><h2 id="dGross" class="text-2xl font-bold mt-1">₹0</h2></div>
+          <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl"><p class="text-gray-400 text-sm">Brokerage</p><h2 id="dBrokerageTotal" class="text-2xl font-bold mt-1 text-orange-400">₹0</h2></div>
+          <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl"><p class="text-gray-400 text-sm">Govt</p><h2 id="dGovtTotal" class="text-2xl font-bold mt-1 text-red-400">₹0</h2></div>
+          <div class="bg-gray-900 border border-gray-800 p-4 rounded-2xl md:col-span-1 col-span-2"><p class="text-gray-400 text-sm">Net Result</p><h2 id="dNet" class="text-2xl font-bold mt-1 text-green-400">₹0</h2></div>
+        </div>
+
+        <div class="grid lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-2xl p-6">
+            <div class="flex justify-between items-center mb-4"><h2 class="text-xl font-bold">Trade Ledger</h2><span id="ledgerFilterText" class="text-xs bg-gray-800 text-gray-400 px-3 py-1 rounded-full">All Time</span></div>
+            <div id="dAnalyticsEntries" class="space-y-3 max-h-[400px] overflow-y-auto"></div>
+          </div>
+          <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6 max-h-[400px] overflow-y-auto">
+            <h2 class="text-xl font-bold mb-4">Knowledge Vault</h2>
+            <div id="dVaultEntries" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="dash-visuals" class="tab-content space-y-6">
+        <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6"><h2 class="text-xl font-bold mb-4">Daily Charts Gallery</h2><div id="dVisualAnalysisList" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div></div>
+        <div class="bg-gray-900 border border-gray-800 rounded-2xl p-6"><h2 class="text-xl font-bold mb-4">Setup Database</h2><div id="dSetupList" class="grid md:grid-cols-2 lg:grid-cols-3 gap-4"></div></div>
+      </div>
+    </div>
+
+
+    <div id="page-auth" class="page-screen hidden flex items-center justify-center min-h-[60vh]">
+      <div class="bg-gray-900 border border-gray-800 p-8 rounded-3xl w-full max-w-md shadow-2xl text-center">
+        <div class="text-4xl mb-4">🔒</div>
+        <h2 class="text-2xl font-bold mb-2">Admin Authentication Required</h2>
+        <p class="text-gray-400 text-sm mb-6">Please enter your password to add, edit, or delete data.</p>
+        
+        <input type="password" id="authPassword" placeholder="Enter Password (admin123)" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 outline-none focus:border-blue-500 text-center mb-4" onkeypress="if(event.key === 'Enter') loginAdmin()">
+        <p id="authError" class="text-red-500 text-sm hidden mb-4">Incorrect Password.</p>
+        
+        <div class="flex gap-4">
+          <button onclick="navigateTo('dashboard')" class="w-1/2 bg-gray-800 hover:bg-gray-700 text-white font-bold py-3 rounded-xl transition-all">Cancel</button>
+          <button onclick="loginAdmin()" class="w-1/2 bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all">Unlock</button>
+        </div>
+      </div>
+    </div>
+
+
+    <div id="page-admin" class="page-screen hidden space-y-6">
+      
+      <div class="bg-blue-900/20 border border-blue-800 p-4 rounded-xl flex justify-between items-center mb-6">
+        <div>
+          <h2 class="text-xl font-bold text-blue-400">Admin Console</h2>
+          <p class="text-sm text-gray-400">You are in Edit Mode. Changes made here sync to the server.</p>
+        </div>
+      </div>
+
+      <div class="flex space-x-2 bg-gray-900 p-1 rounded-xl border border-gray-800 overflow-x-auto w-full md:w-max mb-6">
+        <button onclick="switchTab('admin-mistakes', 'admin')" id="btn-admin-mistakes" class="admin-tab-btn px-4 py-2 rounded-lg font-semibold text-sm bg-gray-800 text-white whitespace-nowrap">Manage Mistakes</button>
+        <button onclick="switchTab('admin-analytics', 'admin')" id="btn-admin-analytics" class="admin-tab-btn px-4 py-2 rounded-lg font-semibold text-sm text-gray-400 hover:text-white whitespace-nowrap">Manage Analytics & Vault</button>
+        <button onclick="switchTab('admin-visuals', 'admin')" id="btn-admin-visuals" class="admin-tab-btn px-4 py-2 rounded-lg font-semibold text-sm text-gray-400 hover:text-white whitespace-nowrap">Manage Visuals</button>
+        <button onclick="switchTab('admin-checklist', 'admin')" id="btn-admin-checklist" class="admin-tab-btn px-4 py-2 rounded-lg font-semibold text-sm text-gray-400 hover:text-white whitespace-nowrap">Manage Checklist</button>
+      </div>
+
+      <div id="admin-mistakes" class="tab-content active space-y-6">
+        <div class="flex space-x-2 bg-gray-900 p-1 rounded-xl border border-gray-800 w-max mb-4">
+          <button id="btn-sub-mistake-form" onclick="switchAdminSubTab('sub-mistake-form', 'mistake')" class="mistake-btn px-4 py-2 rounded-lg font-semibold text-sm bg-gray-800 text-white">📝 Log/Edit Mistake</button>
+          <button id="btn-sub-mistake-list" onclick="switchAdminSubTab('sub-mistake-list', 'mistake')" class="mistake-btn px-4 py-2 rounded-lg font-semibold text-sm text-gray-400 hover:text-white">🗄️ Mistake Database</button>
+        </div>
+
+        <div id="sub-mistake-form" class="mistake-content max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-3xl p-6">
+          <h2 id="mistakeFormTitle" class="text-xl font-bold mb-4">Log/Edit Mistake</h2>
+          <div class="space-y-4">
+            <input type="date" id="mDate" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 outline-none">
+            <select id="mMistakeCategory" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 outline-none" onchange="handleDropdownAdd(this, mistakeCategories, renderMistakeDropdown)"></select>
+            <textarea id="mMistake" rows="3" placeholder="What happened?" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 outline-none"></textarea>
+            <input type="text" id="mEmotion" placeholder="Emotion (e.g., Fear)" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 outline-none">
+            <input type="number" id="mDiscipline" min="1" max="10" placeholder="Discipline Score (1-10)" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 outline-none">
+            <textarea id="mPlan" rows="2" placeholder="Improvement Plan" class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-3 outline-none"></textarea>
+            <div class="flex gap-2">
+              <button onclick="saveMistake()" id="mistakeSaveBtn" class="w-full bg-red-600 hover:bg-red-500 font-bold py-3 rounded-xl">Save Log</button>
+              <button onclick="cancelMistakeEdit()" id="mistakeCancelBtn" class="hidden w-1/3 bg-gray-700 hover:bg-gray-600 font-bold py-3 rounded-xl">Cancel</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="sub-mistake-list" class="mistake-content hidden bg-gray-900 border border-gray-800 rounded-3xl p-6">
+          <h2 class="text-xl font-bold mb-4">Mistake Database</h2>
+          <div id="aMistakeEntries" class="grid lg:grid-cols-2 gap-4 max-h-[600px] overflow-y-auto pr-2"></div>
+        </div>
+      </div>
+
+      <div id="admin-analytics" class="tab-content space-y-6">
+        <div class="flex space-x-2 bg-gray-900 p-1 rounded-xl border border-gray-800 w-max mb-4">
+          <button id="btn-sub-analytics-fin" onclick="switchAdminSubTab('sub-analytics-fin', 'analytics')" class="analytics-btn px-4 py-2 rounded-lg font-semibold text-sm bg-gray-800 text-white">💰 Financial Ledger</button>
+          <button id="btn-sub-analytics-vault" onclick="switchAdminSubTab('sub-analytics-vault', 'analytics')" class="analytics-btn px-4 py-2 rounded-lg font-semibold text-sm text-gray-400 hover:text-white">🧠 Knowledge Vault</button>
+        </div>
+
+        <div id="sub-analytics-fin" class="analytics-content grid lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-1 bg-gray-900 border border-gray-800 rounded-2xl p-6 h-fit">
+            <h2 id="analyticsFormTitle" class="text-xl font-bold mb-4">Add/Edit Financial Entry</h2>
+            <div class="grid grid-cols-2 gap-4 mb-4">
+              <div class="col-span-2"><label class="text-xs text-gray-400">Date</label><input type="date" id="aDate" class="w-full bg-gray-950 border border-gray-700 p-3 rounded-xl outline-none mt-1"></div>
+              <div class="col-span-2"><label class="text-xs text-gray-400">Setup Category</label><select id="aSetup" class="w-full bg-gray-950 border border-gray-700 p-3 rounded-xl outline-none mt-1" onchange="handleDropdownAdd(this, setupCategories, renderAnalyticsDropdown)"></select></div>
+              <div><label class="text-xs text-gray-400">Trades</label><input type="number" id="aNumTrades" placeholder="e.g. 3" class="w-full bg-gray-950 border border-gray-700 p-3 rounded-xl outline-none mt-1"></div>
+              <div><label class="text-xs text-gray-400">Gross (₹)</label><input type="number" id="aPnl" placeholder="e.g. 2500" class="w-full bg-gray-950 border border-gray-700 p-3 rounded-xl outline-none mt-1"></div>
+              <div><label class="text-xs text-gray-400">Brok. (₹)</label><input type="number" id="aBrokerage" placeholder="e.g. 120" class="w-full bg-gray-950 border border-gray-700 p-3 rounded-xl outline-none mt-1"></div>
+              <div><label class="text-xs text-gray-400">Govt (₹)</label><input type="number" id="aGovt" placeholder="e.g. 40" class="w-full bg-gray-950 border border-gray-700 p-3 rounded-xl outline-none mt-1"></div>
+            </div>
+            <textarea id="aNotes" rows="2" placeholder="Execution notes..." class="w-full bg-gray-950 border border-gray-700 p-3 rounded-xl outline-none mb-4"></textarea>
+            <div class="flex gap-2">
+              <button onclick="saveAnalytics()" id="analyticsSaveBtn" class="w-full bg-green-600 hover:bg-green-500 font-bold p-3 rounded-xl">Save Trade</button>
+              <button onclick="cancelAnalyticsEdit()" id="analyticsCancelBtn" class="hidden w-1/3 bg-gray-700 hover:bg-gray-600 font-bold p-3 rounded-xl">Cancel</button>
+            </div>
+          </div>
+          <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-2xl p-6">
+            <h2 class="text-xl font-bold mb-4">Manage Ledger</h2>
+            <div id="aAnalyticsEntries" class="space-y-3 max-h-[600px] overflow-y-auto pr-2"></div>
+          </div>
+        </div>
+
+        <div id="sub-analytics-vault" class="analytics-content hidden grid lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-1 bg-gray-900 border border-gray-800 rounded-2xl p-6 h-fit">
+            <h2 class="text-xl font-bold mb-4">Log Knowledge & Vault</h2>
+            <input type="text" id="vSource" placeholder="Source (e.g. YouTube)" class="w-full bg-gray-950 border border-gray-700 p-3 rounded-xl mb-3 outline-none">
+            <textarea id="vText" rows="4" placeholder="Core learning..." class="w-full bg-gray-950 border border-gray-700 p-3 rounded-xl mb-3 outline-none"></textarea>
+            <button onclick="saveVault()" class="w-full bg-blue-600 hover:bg-blue-500 font-bold p-3 rounded-xl">Save Learning</button>
+          </div>
+          <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-2xl p-6">
+            <h2 class="text-xl font-bold mb-4">Manage Vault</h2>
+            <div id="aVaultEntries" class="space-y-3 max-h-[600px] overflow-y-auto pr-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="admin-visuals" class="tab-content space-y-6">
+        <div class="flex space-x-2 bg-gray-900 p-1 rounded-xl border border-gray-800 w-max mb-4">
+          <button id="btn-sub-visuals-charts" onclick="switchAdminSubTab('sub-visuals-charts', 'visuals')" class="visuals-btn px-4 py-2 rounded-lg font-semibold text-sm bg-gray-800 text-white">📈 Daily Charts</button>
+          <button id="btn-sub-visuals-setups" onclick="switchAdminSubTab('sub-visuals-setups', 'visuals')" class="visuals-btn px-4 py-2 rounded-lg font-semibold text-sm text-gray-400 hover:text-white">🎯 Trade Setups</button>
+        </div>
+
+        <div id="sub-visuals-charts" class="visuals-content grid lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-1 bg-gray-900 border border-gray-800 rounded-2xl p-6 h-fit">
+            <h2 class="text-xl font-bold mb-4">Upload Daily Chart Analysis</h2>
+            <input type="date" id="vDate" class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 mb-3 outline-none">
+            <select id="vCategory" class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 mb-3 outline-none" onchange="handleDropdownAdd(this, chartCategories, renderChartDropdown)"></select>
+            <textarea id="vAnalysis" placeholder="Chart observations..." class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 h-24 mb-3 outline-none"></textarea>
+            <p class="text-xs text-gray-500 mb-2">You can select multiple images.</p>
+            <input type="file" id="vImage" accept="image/*" multiple class="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-gray-800 file:text-white hover:file:bg-gray-700 mb-4"/>
+            <button onclick="saveVisualAnalysis()" class="w-full bg-purple-600 hover:bg-purple-500 font-bold p-3 rounded-xl">Save Chart</button>
+          </div>
+          <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-2xl p-6">
+            <h2 class="text-xl font-bold mb-4">Manage Daily Charts</h2>
+            <div id="aVisualAnalysisList" class="grid grid-cols-2 gap-4 max-h-[600px] overflow-y-auto pr-2"></div>
+          </div>
+        </div>
+
+        <div id="sub-visuals-setups" class="visuals-content hidden grid lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-1 bg-gray-900 border border-gray-800 rounded-2xl p-6 h-fit">
+            <h2 class="text-xl font-bold mb-4">Upload Specific Trade Setup</h2>
+            <input type="text" id="sName" placeholder="Trade Name (e.g. NIFTY 21000 CE)" class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 mb-3 outline-none">
+            <select id="sCategory" class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 mb-3 outline-none" onchange="handleDropdownAdd(this, setupCategories, renderSetupDropdown)"></select>
+            <select id="sResult" class="w-full bg-gray-950 border border-gray-700 rounded-xl p-3 mb-3 outline-none"><option value="Win">Win</option><option value="Loss">Loss</option><option value="Breakeven">Breakeven</option></select>
+            <p class="text-xs text-gray-500 mb-2">You can select multiple images.</p>
+            <input type="file" id="sImage" accept="image/*" multiple class="w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:font-semibold file:bg-gray-800 file:text-white hover:file:bg-gray-700 mb-4"/>
+            <button onclick="saveSetup()" class="w-full bg-indigo-600 hover:bg-indigo-500 font-bold p-3 rounded-xl">Save Setup</button>
+          </div>
+          <div class="lg:col-span-2 bg-gray-900 border border-gray-800 rounded-2xl p-6">
+            <h2 class="text-xl font-bold mb-4">Manage Setups</h2>
+            <div id="aSetupList" class="grid grid-cols-2 gap-4 max-h-[600px] overflow-y-auto pr-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="admin-checklist" class="tab-content max-w-2xl mx-auto bg-gray-900 border border-gray-800 rounded-3xl p-6">
+        <h2 class="text-xl font-bold mb-4">Manage Pre-Market Checklist</h2>
+        <div class="flex gap-2 mb-6">
+          <input type="text" id="adminNewChecklist" placeholder="Add new rule..." class="w-full bg-gray-950 border border-gray-700 rounded-xl px-4 py-2 outline-none" onkeypress="if(event.key === 'Enter') addChecklistAdmin()">
+          <button onclick="addChecklistAdmin()" class="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl font-bold transition-all">+</button>
+        </div>
+        <div id="aChecklistItems" class="space-y-2"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // Configurable Backend URL - change this to your deployed backend
+    // Local development: 'http://localhost:3000'
+    // Production: 'https://your-backend-url.com'
+    const BACKEND_URL = localStorage.getItem('backendUrl') || 'http://localhost:3000';
+    const API_URL = BACKEND_URL + '/api/data';
+
+    // Global State
+    let checklists = [];
+    let mistakesData = [];
+    let analyticsData = [];
+    let vaultData = [];
+    let visualAnalysisData = [];
+    let setupsData = [];
+    
+    // Dynamic Dropdown States
+    let mistakeCategories = ["Over Trading", "No Stop Loss", "Revenge Trading", "FOMO Entry"];
+    let setupCategories = ["Breakout", "Reversal", "Trend Following", "Scalp"];
+    let chartCategories = ["End of Day Analysis", "Pre-Market Prep", "Mid-Day Update"];
+    
+    // Auth State
+    let isAuthenticated = false;
+
+    // Edit States
+    let editingMistakeId = null;
+    let editingAnalyticsId = null;
+
+    // --- MODAL / LIGHTBOX LOGIC ---
+    function openImageModal(src) {
+      document.getElementById('modalImage').src = src;
+      document.getElementById('imageModal').classList.remove('hidden');
+      document.getElementById('imageModal').classList.add('flex');
+    }
+
+    function closeImageModal() {
+      document.getElementById('imageModal').classList.add('hidden');
+      document.getElementById('imageModal').classList.remove('flex');
+      document.getElementById('modalImage').src = '';
+    }
+
+    // --- NAVIGATION, TABS & AUTH LOGIC ---
+    function navigateTo(page) {
+      document.querySelectorAll('.page-screen').forEach(el => {
+        el.classList.remove('active');
+        setTimeout(() => el.style.display = "none", 300); 
+      });
+
+      setTimeout(() => {
+        const target = document.getElementById(`page-${page}`);
+        target.style.display = "block";
+        setTimeout(() => target.classList.add('active'), 10);
+      }, 300);
+
+      document.getElementById('navAdminBtn').classList.toggle('hidden', page === 'admin' || page === 'auth');
+      document.getElementById('navDashBtn').classList.toggle('hidden', page === 'dashboard' || page === 'auth');
+    }
+
+    function loginAdmin() {
+      const pwd = document.getElementById('authPassword').value;
+      if(pwd === 'admin123') { 
+        isAuthenticated = true;
+        document.getElementById('authError').classList.add('hidden');
+        document.getElementById('authPassword').value = '';
+        navigateTo('admin');
+        renderAdminViews();
+      } else {
+        document.getElementById('authError').classList.remove('hidden');
+      }
+    }
+
+    function logoutAdmin() {
+      isAuthenticated = false;
+      navigateTo('dashboard');
+      renderDashboardViews();
+    }
+
+    function switchTab(tabId, prefix) {
+      document.querySelectorAll(`#page-${prefix === 'dash' ? 'dashboard' : 'admin'} .tab-content`).forEach(el => el.classList.remove('active'));
+      document.querySelectorAll(`.${prefix}-tab-btn`).forEach(el => { el.classList.remove('bg-gray-800', 'text-white'); el.classList.add('text-gray-400'); });
+      document.getElementById(tabId).classList.add('active');
+      const activeBtn = document.getElementById('btn-' + tabId);
+      activeBtn.classList.add('bg-gray-800', 'text-white'); activeBtn.classList.remove('text-gray-400');
+    }
+
+    function switchAdminSubTab(tabId, group) {
+      document.querySelectorAll(`.${group}-content`).forEach(el => {
+        el.classList.add('hidden');
+      });
+      document.querySelectorAll(`.${group}-btn`).forEach(el => {
+        el.classList.remove('bg-gray-800', 'text-white');
+        el.classList.add('text-gray-400');
+      });
+      document.getElementById(tabId).classList.remove('hidden');
+      const activeBtn = document.getElementById('btn-' + tabId);
+      if(activeBtn) {
+        activeBtn.classList.add('bg-gray-800', 'text-white');
+        activeBtn.classList.remove('text-gray-400');
+      }
+    }
+
+    // --- SERVER COMMUNICATION ---
+    async function loadDataFromServer() {
+      try {
+        const response = await fetch(API_URL);
+        const data = await response.json();
+        
+        checklists = data.mt_checklist || []; mistakesData = data.mt_mistakes || [];
+        analyticsData = data.mt_analytics || []; vaultData = data.mt_vault || [];
+        visualAnalysisData = data.mt_vanalysis || []; setupsData = data.mt_setups || [];
+        
+        mistakeCategories = data.mt_mistake_cats || mistakeCategories;
+        setupCategories = data.mt_setup_cats || setupCategories;
+        chartCategories = data.mt_chart_cats || chartCategories;
+
+        document.getElementById("syncStatus").innerText = "Data synced with server successfully.";
+        document.getElementById("syncStatus").className = "text-green-400 text-sm mb-5";
+        
+        const readyBtn = document.getElementById("readyBtn");
+        readyBtn.disabled = false;
+        readyBtn.className = "w-full bg-green-600 hover:bg-green-500 text-white font-bold py-3 rounded-xl transition-all";
+        readyBtn.innerText = "I'm Ready - Open Dashboard";
+
+        renderDynamicDropdowns();
+        renderDashboardViews(); 
+        renderModalChecklist();
+      } catch (error) {
+        console.error("Failed to fetch data:", error);
+        document.getElementById("syncStatus").innerText = "Failed to connect to backend server. Make sure Node.js is running.";
+        document.getElementById("syncStatus").className = "text-red-400 text-sm mb-5 font-bold";
+      }
+    }
+
+    async function syncToServer() {
+      const payload = { 
+        mt_checklist: checklists, mt_mistakes: mistakesData, mt_analytics: analyticsData, 
+        mt_vault: vaultData, mt_vanalysis: visualAnalysisData, mt_setups: setupsData,
+        mt_mistake_cats: mistakeCategories, mt_setup_cats: setupCategories, mt_chart_cats: chartCategories
+      };
+      try { await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); } 
+      catch (error) { console.error("Failed to save data:", error); }
+    }
+
+    function downloadServerBackup() {
+      const payload = { 
+        mt_checklist: checklists, mt_mistakes: mistakesData, mt_analytics: analyticsData, 
+        mt_vault: vaultData, mt_vanalysis: visualAnalysisData, mt_setups: setupsData,
+        mt_mistake_cats: mistakeCategories, mt_setup_cats: setupCategories, mt_chart_cats: chartCategories
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `TradingHub_Backup_${new Date().toISOString().split("T")[0]}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+    }
+
+    // --- DYNAMIC DROPDOWN LOGIC ---
+    function renderDynamicDropdowns() {
+      renderMistakeDropdown();
+      renderAnalyticsDropdown();
+      renderChartDropdown();
+      renderSetupDropdown();
+    }
+
+    function buildOptionsHtml(arr) {
+      return arr.map(c => `<option value="${c}">${c}</option>`).join('') + `<option value="ADD_NEW" class="text-blue-400 font-bold">+ Add New Category...</option>`;
+    }
+
+    function renderMistakeDropdown() { document.getElementById("mMistakeCategory").innerHTML = buildOptionsHtml(mistakeCategories); }
+    function renderAnalyticsDropdown() { document.getElementById("aSetup").innerHTML = buildOptionsHtml(setupCategories); }
+    function renderChartDropdown() { document.getElementById("vCategory").innerHTML = buildOptionsHtml(chartCategories); }
+    function renderSetupDropdown() { document.getElementById("sCategory").innerHTML = buildOptionsHtml(setupCategories); }
+
+    function handleDropdownAdd(el, stateArray, renderFunc) {
+      if (el.value === "ADD_NEW") {
+        const newVal = prompt("Enter new category name:");
+        if (newVal && newVal.trim() !== "") {
+          const val = newVal.trim();
+          if (!stateArray.includes(val)) {
+            stateArray.push(val);
+            syncToServer();
+          }
+          renderFunc();
+          el.value = val;
+        } else {
+          el.selectedIndex = 0; 
+        }
+      }
+    }
+
+    // --- RENDER ROUTERS ---
+    function renderDashboardViews() {
+      renderMistakesDashboard();
+      applyAnalyticsFilters(); 
+      renderVaultDashboard();
+      renderVisualsDashboard();
+    }
+
+    function renderAdminViews() {
+      renderAdminChecklist();
+      renderMistakesAdmin();
+      renderAnalyticsAdmin();
+      renderVaultAdmin();
+      renderVisualsAdmin();
+    }
+
+    function syncAndReRender() {
+      syncToServer();
+      if(isAuthenticated) renderAdminViews();
+      renderDashboardViews(); 
+    }
+
+    // --- MODAL CHECKLIST ---
+    function renderModalChecklist() {
+      const container = document.getElementById("checklistItems"); container.innerHTML = "";
+      checklists.forEach(item => {
+        container.innerHTML += `
+          <div class="flex items-center gap-3 bg-gray-950 p-3 rounded-xl border ${item.isDone ? 'border-green-500/50' : 'border-gray-800'}">
+            <input type="checkbox" ${item.isDone ? 'checked' : ''} onchange="toggleChecklistModal(${item.id})" class="w-5 h-5 accent-green-500 cursor-pointer">
+            <span class="${item.isDone ? 'line-through text-gray-500' : 'text-gray-200'}">${item.text}</span>
+          </div>`;
+      });
+    }
+    function addChecklist() { const input = document.getElementById("newChecklist"); if(!input.value) return; checklists.push({ id: Date.now(), text: input.value, isDone: false }); input.value = ""; renderModalChecklist(); syncAndReRender(); }
+    function toggleChecklistModal(id) { const item = checklists.find(c => c.id === id); if(item) { item.isDone = !item.isDone; renderModalChecklist(); syncAndReRender(); } }
+    function closeModal() { document.getElementById("startupModal").style.display = "none"; }
+
+    // --- ADMIN CHECKLIST ---
+    function renderAdminChecklist() {
+      const container = document.getElementById("aChecklistItems"); container.innerHTML = "";
+      checklists.forEach(item => {
+        container.innerHTML += `
+          <div class="flex items-center justify-between bg-gray-950 p-3 rounded-xl border border-gray-800">
+            <span class="text-gray-200">${item.text}</span>
+            <div class="flex gap-2"><button onclick="editChecklistAdmin(${item.id})" class="text-blue-400 hover:text-blue-300 text-sm">Edit</button><button onclick="deleteChecklistAdmin(${item.id})" class="text-red-400 hover:text-red-300 text-sm">Del</button></div>
+          </div>`;
+      });
+    }
+    function addChecklistAdmin() { const input = document.getElementById("adminNewChecklist"); if(!input.value) return; checklists.push({ id: Date.now(), text: input.value, isDone: false }); input.value = ""; renderAdminChecklist(); syncAndReRender(); }
+    function editChecklistAdmin(id) { const item = checklists.find(c => c.id === id); const newText = prompt("Edit rule:", item.text); if(newText) { item.text = newText; renderAdminChecklist(); syncAndReRender(); } }
+    function deleteChecklistAdmin(id) { checklists = checklists.filter(c => c.id !== id); renderAdminChecklist(); syncAndReRender(); }
+
+    // --- MISTAKES LOGIC ---
+    function renderMistakesDashboard() {
+      const container = document.getElementById("dMistakeEntries"); container.innerHTML = "";
+      let totalDiscipline = 0; let categories = {};
+      mistakesData.forEach(m => {
+        totalDiscipline += m.discipline || 0; categories[m.category] = (categories[m.category] || 0) + 1;
+        container.innerHTML += `<div class="bg-gray-950 border border-gray-800 rounded-xl p-4"><div class="mb-2"><span class="bg-red-500/10 text-red-400 px-2 py-1 rounded text-xs font-bold">${m.category}</span></div><p class="text-sm text-gray-300 mb-2"><strong>Date:</strong> ${m.date} | <strong>Emotion:</strong> ${m.emotion} | <strong>Score:</strong> ${m.discipline}/10</p><p class="text-sm text-gray-400 mb-2"><strong>Mistake:</strong> ${m.text}</p><p class="text-sm text-green-400"><strong>Fix:</strong> ${m.plan}</p></div>`;
+      });
+      document.getElementById("dTotalMistakes").innerText = mistakesData.length; document.getElementById("dDisciplineScore").innerText = mistakesData.length ? ((totalDiscipline / mistakesData.length) * 10).toFixed(0) + "%" : "0%";
+      document.getElementById("dCommonMistake").innerText = Object.keys(categories).length ? Object.keys(categories).reduce((a, b) => categories[a] > categories[b] ? a : b) : "None";
+    }
+
+    function renderMistakesAdmin() {
+      const container = document.getElementById("aMistakeEntries"); container.innerHTML = "";
+      mistakesData.forEach(m => {
+        container.innerHTML += `<div class="bg-gray-950 border border-gray-800 rounded-xl p-4"><div class="flex justify-between mb-2"><span class="bg-red-500/10 text-red-400 px-2 py-1 rounded text-xs font-bold">${m.category}</span><div class="flex gap-3"><button onclick="editMistake(${m.id})" class="text-blue-500 hover:text-blue-400 text-xs">Edit</button><button onclick="deleteMistake(${m.id})" class="text-gray-500 hover:text-red-500 text-xs">Delete</button></div></div><p class="text-sm text-gray-300 mb-2">${m.date} | ${m.text}</p></div>`;
+      });
+    }
+
+    function saveMistake() {
+      const entry = { id: editingMistakeId || Date.now(), date: document.getElementById("mDate").value, category: document.getElementById("mMistakeCategory").value, text: document.getElementById("mMistake").value, emotion: document.getElementById("mEmotion").value, discipline: Number(document.getElementById("mDiscipline").value), plan: document.getElementById("mPlan").value };
+      if(!entry.text) return alert("Please fill what happened.");
+      if(editingMistakeId) { const idx = mistakesData.findIndex(m => m.id === editingMistakeId); if(idx !== -1) mistakesData[idx] = entry; } else { mistakesData.unshift(entry); }
+      cancelMistakeEdit(); syncAndReRender();
+      switchAdminSubTab('sub-mistake-list', 'mistake'); // Return to list after save
+    }
+    function editMistake(id) {
+      const m = mistakesData.find(x => x.id === id); if(!m) return;
+      editingMistakeId = id; document.getElementById("mDate").value = m.date; document.getElementById("mMistakeCategory").value = m.category; document.getElementById("mMistake").value = m.text; document.getElementById("mEmotion").value = m.emotion; document.getElementById("mDiscipline").value = m.discipline; document.getElementById("mPlan").value = m.plan;
+      document.getElementById("mistakeFormTitle").innerText = "Edit Mistake"; document.getElementById("mistakeSaveBtn").innerText = "Update Log"; document.getElementById("mistakeCancelBtn").classList.remove("hidden");
+      switchAdminSubTab('sub-mistake-form', 'mistake'); // Auto-switch to form tab
+    }
+    function cancelMistakeEdit() {
+      editingMistakeId = null; document.getElementById("mistakeFormTitle").innerText = "Log/Edit Mistake"; document.getElementById("mistakeSaveBtn").innerText = "Save Log"; document.getElementById("mistakeCancelBtn").classList.add("hidden");
+      document.getElementById("mMistake").value = ""; document.getElementById("mPlan").value = ""; document.getElementById("mEmotion").value = "";
+      switchAdminSubTab('sub-mistake-list', 'mistake');
+    }
+    function deleteMistake(id) { mistakesData = mistakesData.filter(m => m.id !== id); syncAndReRender(); }
+
+    // --- FINANCIAL LOGIC ---
+    function updateFilterUI() {
+      const mode = document.getElementById("filterView").value;
+      document.getElementById("divFilterDaily").classList.add("hidden"); document.getElementById("divFilterMonth").classList.add("hidden"); document.getElementById("divFilterWeek").classList.add("hidden");
+      if(mode === "daily") document.getElementById("divFilterDaily").classList.remove("hidden");
+      if(mode === "weekly") { document.getElementById("divFilterMonth").classList.remove("hidden"); document.getElementById("divFilterWeek").classList.remove("hidden"); }
+      if(mode === "monthly") document.getElementById("divFilterMonth").classList.remove("hidden");
+      applyAnalyticsFilters();
+    }
+
+    function applyAnalyticsFilters() {
+      const year = Number(document.getElementById("filterYear").value); const mode = document.getElementById("filterView").value;
+      let filteredData = []; let ledgerText = "All Time";
+
+      if(mode === "all") { filteredData = analyticsData; } else {
+        filteredData = analyticsData.filter(t => {
+          const tDate = new Date(t.date); const tY = tDate.getFullYear(); const tM = tDate.getMonth(); const tD = tDate.getDate();
+          if(tY !== year) return false;
+          if(mode === "daily") { ledgerText = `Daily: ${document.getElementById("filterDate").value}`; return t.date === document.getElementById("filterDate").value; }
+          if(mode === "monthly") { const m = Number(document.getElementById("filterMonth").value); ledgerText = `Monthly: Month ${m + 1}, ${year}`; return tM === m; }
+          if(mode === "weekly") { const m = Number(document.getElementById("filterMonth").value); const w = Number(document.getElementById("filterWeek").value); if(tM !== m) return false; ledgerText = `Weekly: Month ${m + 1}, Week ${w + 1}, ${year}`; if(w === 0) return tD >= 1 && tD <= 7; if(w === 1) return tD >= 8 && tD <= 14; if(w === 2) return tD >= 15 && tD <= 21; if(w === 3) return tD >= 22 && tD <= 31; } return true;
+        });
+      }
+      document.getElementById("ledgerFilterText").innerText = ledgerText;
+      renderAnalyticsDashboard(filteredData);
+    }
+
+    function renderAnalyticsDashboard(data) {
+      const container = document.getElementById("dAnalyticsEntries"); container.innerHTML = "";
+      let totalTrades = 0, gross = 0, brokerage = 0, govt = 0, wins = 0;
+      data.forEach(a => {
+        totalTrades += a.numTrades; gross += a.pnl; brokerage += a.brokerage; govt += a.govt;
+        const net = a.pnl - (a.brokerage + a.govt); if(net > 0) wins++;
+        container.innerHTML += `<div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex justify-between items-center"><div class="flex-1"><p class="font-bold text-sm">${a.setup} <span class="text-xs text-gray-500 ml-2">${a.date}</span></p><p class="text-xs text-gray-400 mt-1">Trades: ${a.numTrades} | Brok: ₹${a.brokerage} | Govt: ₹${a.govt}</p><p class="text-xs text-gray-500 italic mt-1">${a.notes}</p></div><div class="text-right flex flex-col items-end gap-2 ml-4"><span class="font-bold ${net >= 0 ? 'text-green-400' : 'text-red-400'}">₹${net}</span></div></div>`;
+      });
+      document.getElementById("dTotalTrades").innerText = totalTrades; document.getElementById("dGross").innerText = "₹" + gross; document.getElementById("dBrokerageTotal").innerText = "₹" + brokerage; document.getElementById("dGovtTotal").innerText = "₹" + govt;
+      const netTotal = gross - (brokerage + govt); document.getElementById("dNet").innerText = "₹" + netTotal; document.getElementById("dNet").className = netTotal >= 0 ? "text-2xl font-bold mt-1 text-green-400" : "text-2xl font-bold mt-1 text-red-400";
+      document.getElementById("dWinRate").innerText = data.length ? ((wins / data.length) * 100).toFixed(0) + "%" : "0%";
+    }
+
+    function renderAnalyticsAdmin() {
+      const container = document.getElementById("aAnalyticsEntries"); container.innerHTML = "";
+      analyticsData.forEach(a => {
+        const net = a.pnl - (a.brokerage + a.govt);
+        container.innerHTML += `<div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex justify-between items-center"><div class="flex-1"><p class="font-bold text-sm">${a.setup} <span class="text-xs text-gray-500 ml-2">${a.date}</span></p><p class="text-xs text-gray-400 mt-1">Net: <span class="${net >= 0 ? 'text-green-400' : 'text-red-400'}">₹${net}</span></p></div><div class="text-right flex gap-2"><button onclick="editAnalytics(${a.id})" class="text-blue-500 hover:text-blue-400 text-xs">Edit</button><button onclick="deleteAnalytics(${a.id})" class="text-gray-600 hover:text-red-500 text-xs">Delete</button></div></div>`;
+      });
+    }
+
+    function saveAnalytics() {
+      const entry = { id: editingAnalyticsId || Date.now(), date: document.getElementById("aDate").value, setup: document.getElementById("aSetup").value, numTrades: Number(document.getElementById("aNumTrades").value) || 1, pnl: Number(document.getElementById("aPnl").value) || 0, brokerage: Number(document.getElementById("aBrokerage").value) || 0, govt: Number(document.getElementById("aGovt").value) || 0, notes: document.getElementById("aNotes").value };
+      if(editingAnalyticsId) { const idx = analyticsData.findIndex(a => a.id === editingAnalyticsId); if(idx !== -1) analyticsData[idx] = entry; } else { analyticsData.unshift(entry); }
+      cancelAnalyticsEdit(); syncAndReRender();
+    }
+    function editAnalytics(id) {
+      const a = analyticsData.find(x => x.id === id); if(!a) return;
+      editingAnalyticsId = id; document.getElementById("aDate").value = a.date; document.getElementById("aSetup").value = a.setup; document.getElementById("aNumTrades").value = a.numTrades; document.getElementById("aPnl").value = a.pnl; document.getElementById("aBrokerage").value = a.brokerage; document.getElementById("aGovt").value = a.govt; document.getElementById("aNotes").value = a.notes;
+      document.getElementById("analyticsFormTitle").innerText = "Edit Financial Entry"; document.getElementById("analyticsSaveBtn").innerText = "Update Trade"; document.getElementById("analyticsCancelBtn").classList.remove("hidden");
+    }
+    function cancelAnalyticsEdit() {
+      editingAnalyticsId = null; document.getElementById("analyticsFormTitle").innerText = "Add/Edit Financial Entry"; document.getElementById("analyticsSaveBtn").innerText = "Save Trade"; document.getElementById("analyticsCancelBtn").classList.add("hidden");
+      document.getElementById("aPnl").value = ""; document.getElementById("aBrokerage").value = ""; document.getElementById("aGovt").value = ""; document.getElementById("aNotes").value = "";
+    }
+    function deleteAnalytics(id) { analyticsData = analyticsData.filter(a => a.id !== id); syncAndReRender(); }
+
+    function renderVaultDashboard() { const c = document.getElementById("dVaultEntries"); c.innerHTML = ""; vaultData.forEach(v => { c.innerHTML += `<div class="bg-gray-950 p-3 rounded-xl border border-gray-800"><div class="mb-1"><span class="text-xs font-bold text-blue-400">${v.source}</span></div><p class="text-sm text-gray-300">${v.text}</p></div>`; }); }
+    function renderVaultAdmin() { const c = document.getElementById("aVaultEntries"); c.innerHTML = ""; vaultData.forEach(v => { c.innerHTML += `<div class="bg-gray-950 p-3 rounded-xl border border-gray-800 flex justify-between"><div class="flex-1"><span class="text-xs font-bold text-blue-400">${v.source}</span><p class="text-sm text-gray-300 truncate w-48">${v.text}</p></div><button onclick="deleteVault(${v.id})" class="text-red-500 hover:text-red-400 text-xs">Del</button></div>`; }); }
+    function saveVault() { const src = document.getElementById("vSource").value || "General"; const txt = document.getElementById("vText").value; if(!txt) return; vaultData.unshift({ id: Date.now(), source: src, text: txt }); document.getElementById("vText").value = ""; syncAndReRender(); }
+    function deleteVault(id) { vaultData = vaultData.filter(v => v.id !== id); syncAndReRender(); }
+
+    // --- VISUAL LOGIC (Multi-Image Update) ---
+    function handleImages(inputElement, cb) { 
+      const files = inputElement.files; 
+      if(!files || files.length === 0) return cb([]); 
+      
+      let base64Images = [];
+      let loadedCount = 0;
+
+      Array.from(files).forEach(file => {
+        const reader = new FileReader(); 
+        reader.onload = e => {
+          base64Images.push(e.target.result);
+          loadedCount++;
+          if(loadedCount === files.length) {
+            cb(base64Images);
+          }
+        }; 
+        reader.readAsDataURL(file);
+      });
+    }
+    
+    function saveVisualAnalysis() {
+      const d = document.getElementById("vDate").value; const t = document.getElementById("vAnalysis").value; const cat = document.getElementById("vCategory").value; 
+      if(!t) return alert("Add chart observations.");
+      
+      handleImages(document.getElementById("vImage"), (b64Array) => { 
+        visualAnalysisData.unshift({ id: Date.now(), date: d, text: t, category: cat, images: b64Array }); 
+        document.getElementById("vAnalysis").value = ""; 
+        document.getElementById("vImage").value = ""; 
+        syncAndReRender(); 
+      });
+    }
+
+    function saveSetup() {
+      const n = document.getElementById("sName").value; const cat = document.getElementById("sCategory").value; const res = document.getElementById("sResult").value; if(!n) return alert("Add Trade Name.");
+      
+      handleImages(document.getElementById("sImage"), (b64Array) => { 
+        setupsData.unshift({ id: Date.now(), name: n, category: cat, result: res, images: b64Array }); 
+        document.getElementById("sName").value = ""; 
+        document.getElementById("sImage").value = ""; 
+        syncAndReRender(); 
+      });
+    }
+
+    function deleteVisual(type, id) { if(type === 'analysis') { visualAnalysisData = visualAnalysisData.filter(v => v.id !== id); } else { setupsData = setupsData.filter(s => s.id !== id); } syncAndReRender(); }
+
+    // Helper to generate dynamic grid/horizontal layout for images with Modals
+    function generateImagesHtml(item, isLarge = true) {
+      let imgs = item.images || (item.image ? [item.image] : []);
+      if(imgs.length === 0) return '';
+      
+      if(isLarge) {
+        if(imgs.length === 1) return `<img src="${imgs[0]}" class="w-full h-40 object-cover rounded-lg border border-gray-800 mt-2 cursor-pointer transition-transform hover:scale-[1.02]" onclick="openImageModal(this.src)">`;
+        
+        let html = `<div class="flex overflow-x-auto gap-2 mt-2 pb-2 snap-x">`;
+        imgs.forEach(src => {
+          html += `<img src="${src}" class="w-10/12 h-40 object-cover rounded-lg border border-gray-800 flex-shrink-0 snap-center cursor-pointer transition-transform hover:scale-[1.02]" onclick="openImageModal(this.src)">`;
+        });
+        html += `</div>`;
+        return html;
+      } else {
+         let html = `<div class="flex flex-wrap gap-2 mb-2">`;
+         imgs.forEach(src => {
+            html += `<img src="${src}" class="w-12 h-12 object-cover rounded-lg border border-gray-800 cursor-pointer hover:opacity-80 transition-opacity" onclick="openImageModal(this.src)">`;
+         });
+         html += `</div>`;
+         return html;
+      }
+    }
+
+    function renderVisualsDashboard() {
+      const vC = document.getElementById("dVisualAnalysisList"); vC.innerHTML = "";
+      visualAnalysisData.forEach(v => { 
+        vC.innerHTML += `
+          <div class="bg-gray-950 border border-gray-800 rounded-xl p-4 flex flex-col">
+            <div class="mb-3 flex justify-between items-start">
+              <span class="font-bold text-sm text-purple-400">${v.date}</span>
+              <span class="bg-purple-500/10 text-purple-300 text-xs px-2 py-1 rounded">${v.category || 'General'}</span>
+            </div>
+            <p class="text-sm text-gray-300 mb-2 flex-grow">${v.text}</p>
+            ${generateImagesHtml(v, true)}
+          </div>`; 
+      });
+
+      const sC = document.getElementById("dSetupList"); sC.innerHTML = "";
+      setupsData.forEach(s => { 
+        const rc = s.result === 'Win' ? 'text-green-400' : (s.result === 'Loss' ? 'text-red-400' : 'text-yellow-400'); 
+        sC.innerHTML += `
+          <div class="bg-gray-950 border border-gray-800 rounded-xl p-4 flex flex-col">
+            <div class="flex justify-between mb-3 items-start">
+              <div>
+                <span class="font-bold text-sm text-indigo-400 block mb-1">${s.name}</span>
+                <span class="bg-indigo-500/10 text-indigo-300 text-xs px-2 py-1 rounded">${s.category || 'Setup'}</span>
+              </div>
+              <span class="text-xs font-bold ${rc} uppercase tracking-wider">${s.result}</span>
+            </div>
+            <div class="mt-auto">
+              ${generateImagesHtml(s, true)}
+            </div>
+          </div>`; 
+      });
+    }
+
+    function renderVisualsAdmin() {
+      const vC = document.getElementById("aVisualAnalysisList"); vC.innerHTML = "";
+      visualAnalysisData.forEach(v => { 
+        vC.innerHTML += `
+          <div class="bg-gray-950 border border-gray-800 rounded-xl p-3">
+            <div class="flex justify-between mb-2">
+              <span class="font-bold text-sm text-purple-400">${v.date}</span>
+              <button onclick="deleteVisual('analysis', ${v.id})" class="text-red-500 hover:text-red-400 text-xs">Del</button>
+            </div>
+            ${generateImagesHtml(v, false)}
+            <p class="text-xs text-gray-400 truncate">${v.text}</p>
+          </div>`; 
+      });
+      
+      const sC = document.getElementById("aSetupList"); sC.innerHTML = "";
+      setupsData.forEach(s => { 
+        sC.innerHTML += `
+          <div class="bg-gray-950 border border-gray-800 rounded-xl p-3">
+            <div class="flex justify-between mb-2">
+              <span class="font-bold text-sm text-indigo-400">${s.name}</span>
+              <button onclick="deleteVisual('setup', ${s.id})" class="text-red-500 hover:text-red-400 text-xs">Del</button>
+            </div>
+            ${generateImagesHtml(s, false)}
+          </div>`; 
+      });
+    }
+
+    // --- BACKEND SETTINGS ---
+    function toggleBackendSettings() {
+      const modal = document.getElementById("backendModal");
+      const input = document.getElementById("backendUrlInput");
+      input.value = localStorage.getItem('backendUrl') || 'http://localhost:3000';
+      document.getElementById("currentBackendUrl").textContent = 'Current: ' + BACKEND_URL;
+      modal.classList.remove("hidden");
+    }
+
+    function closeBackendModal() {
+      document.getElementById("backendModal").classList.add("hidden");
+    }
+
+    function saveBackendUrl() {
+      const input = document.getElementById("backendUrlInput");
+      let url = input.value.trim();
+      if (!url) {
+        alert("Please enter a backend URL");
+        return;
+      }
+      if (!url.startsWith('http://') && !url.startsWith('https://')) {
+        url = 'http://' + url;
+      }
+      localStorage.setItem('backendUrl', url);
+      closeBackendModal();
+      alert("Backend URL saved! Page will reload to apply changes.");
+      location.reload();
+    }
+
+    // --- INIT ---
+    renderDynamicDropdowns();
+    const tDate = new Date().toISOString().split("T")[0]; document.getElementById("mDate").value = tDate; document.getElementById("aDate").value = tDate; document.getElementById("vDate").value = tDate; document.getElementById("filterDate").value = tDate;
+    const yF = document.getElementById("filterYear"); const cY = new Date().getFullYear(); for(let i=cY; i>=2020; i--){ yF.innerHTML+=`<option value="${i}">${i}</option>`; }
+    loadDataFromServer();
+  </script>
+</body>
+</html>
